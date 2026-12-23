@@ -74,16 +74,22 @@ const models = [
  }
 ];
 function defaults(model){return model.inputs.map(p=>p[5])}
-// Select a reachable target by varying a single control.
+const roundReading=x=>Math.sign(x)*Math.round(Math.abs(x)*100+1e-9)/100;
+// Try the preferred control first. If friction prevents movement at any
+// force, vary a different control without silently resetting the experiment.
 function challenge(model,params,old){
- const [metric,i,tol]=model.target,[,,lo,hi,step]=model.inputs[i],choices=[];
- const current=model.run(params,0).values[metric];
- for(let n=0;n<=Math.round((hi-lo)/step);n++){
-  const copy=params.slice();
-  copy[i]=+(lo+n*step).toFixed(4);
-  const v=+model.run(copy,0).values[metric].toFixed(2);
-  if(Math.abs(current-v)>tol&&old!==v) choices.push(v);
+ const [metric,preferred,tol]=model.target;
+ const current=roundReading(model.run(params,0).values[metric]);
+ for(const i of new Set([preferred,...params.keys()])){
+  const [,,lo,hi,step]=model.inputs[i],choices=[];
+  for(let n=0;n<=Math.round((hi-lo)/step);n++){
+   const copy=params.slice();
+   copy[i]=+(lo+n*step).toFixed(4);
+   const v=roundReading(model.run(copy,0).values[metric]);
+   if(Math.abs(current-v)>tol+1e-8&&old!==v) choices.push(v);
+  }
+  if(choices.length)return choices[Math.floor(Math.random()*choices.length)];
  }
- return choices.length?choices[Math.floor(Math.random()*choices.length)]:null;
+ return null;
 }
 if(typeof module!=='undefined')module.exports={models,defaults,challenge};

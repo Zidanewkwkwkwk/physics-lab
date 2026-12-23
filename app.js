@@ -63,7 +63,7 @@ function lab(i){
  (staticMeasure?'':'<div class="cameras"><span>Sudut pandang</span><select aria-label="Sudut pandang" id="camera"><option>Depan</option><option>Perspektif</option><option>Atas</option><option disabled>Bebas</option></select><button id="minus" aria-label="Perkecil">−</button><button id="plus" aria-label="Perbesar">+</button><button id="origin">Atur ulang</button></div>')+
  '<div class="metrics">'+m.metrics.map(v=>'<div>'+v.split('|')[0]+'<strong></strong></div>').join('')+'</div>'+(dynamic?'<canvas id="graph" aria-label="Grafik terhadap waktu"></canvas>':'')+'</section>'+
  '<div class="settings panel"><div class="sectionHead"><h3>Variabel</h3><button id="default">Nilai awal</button></div>'+
- m.inputs.map(([name,unit,min,max,step],k)=>'<label>'+name+'<output></output><input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></label>').join('')+
+ m.inputs.map(([name,unit,min,max,step],k)=>'<label for="variable-'+k+'">'+name+'<output></output><input id="variable-'+k+'" aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+p[k]+'"></label>').join('')+
  '<section class="task"><div class="sectionHead"><h3>Tantangan</h3><button id="another">Target baru</button></div><p></p><button class="btn" id="review">Cek hasil</button><div id="report" role="status"></div></section></div></div><div class="buttons"><a class="btn primary" href="'+url(i,'latihan')+'">Kerjakan latihan</a><button class="btn" id="mark"></button></div>');
  markButton(i);
  const el=$('#scene'),kit=canvasKit(el),chart=dynamic?canvasKit($('#graph')):null;
@@ -73,10 +73,11 @@ function lab(i){
  function draw(){
   const state=m.run(p,t);
   drawLab(kit,i,p,state,camera,t);
-  readouts.forEach((e,j)=>e.textContent=fmt(state.values[j])+' '+unit(j));
+  readouts.forEach((e,j)=>e.textContent=state.values[j]===null?'—':fmt(roundReading(state.values[j]))+' '+unit(j));
   if(dynamic){
    $('#time').value=Math.round(t/duration*1000);
    $('#seconds').textContent=fmt(t)+' s';
+   $('#time').setAttribute('aria-valuetext',fmt(t)+' dari '+fmt(duration)+' detik');
    graph(chart,m,p,t,duration)
   }
  }
@@ -90,7 +91,12 @@ function lab(i){
  }
  function update(){
   pause();t=0;duration=m.run(p,0).duration;
-  sliders.forEach((s,k)=>{s.value=p[k];s.previousElementSibling.textContent=fmt(p[k])+' '+m.inputs[k][1]});
+  sliders.forEach((s,k)=>{
+   s.value=p[k];
+   const value=fmt(p[k])+' '+m.inputs[k][1];
+   s.previousElementSibling.textContent=value;
+   s.setAttribute('aria-valuetext',value)
+  });
   $('#report').textContent='';draw()
  }
  if(dynamic){
@@ -101,8 +107,8 @@ function lab(i){
    $('#play').innerHTML=icon('pause');$('#play').title='Jeda';$('#play').setAttribute('aria-label','Jeda')
   };
   $('#reset').onclick=update;
-  $('#step').onclick=()=>{pause();t=t>=duration?0:Math.min(duration,t+.1);draw()};
-  $('#time').oninput=e=>{pause();t=duration*e.target.value/1000;draw()}
+  $('#step').onclick=()=>{pause();t=t>=duration?0:Math.min(duration,+(t+.1).toFixed(12));draw()};
+  $('#time').oninput=e=>{pause();t=duration*(e.target.value/1000);draw()}
  }
  if(!staticMeasure){
   const cam=$('#camera');
@@ -124,7 +130,7 @@ function lab(i){
  const [j,,tol]=m.target;
  function newTarget(){
   let next=challenge(m,p,target);
-  if(next===null){p.splice(0,p.length,...defaults(m));update();next=challenge(m,p,target)}
+  if(next===null)next=challenge(m,defaults(m),target);
   target=next;
   $('.task p').textContent='Atur '+m.metrics[j].split('|')[0].toLowerCase()+' menjadi '+fmt(target)+' '+unit(j)+' (±'+fmt(tol)+' '+unit(j)+').';
   $('#report').textContent=''
@@ -132,7 +138,7 @@ function lab(i){
  $('#default').onclick=()=>{p.splice(0,p.length,...defaults(m));update()};
  $('#another').onclick=newTarget;
  $('#review').onclick=()=>{
-  const d=m.run(p,0).values[j]-target;
+  const d=roundReading(m.run(p,0).values[j])-target;
   $('#report').textContent=Math.abs(d)<=tol+1e-8?'Tepat! Target tercapai.':'Masih terlalu '+(d>0?'besar':'kecil')+'. Selisih '+fmt(Math.abs(d))+' '+unit(j)+'.'
  };
  update();newTarget();
@@ -185,9 +191,13 @@ function route(){
  else if(i>=0&&mode==='materi')reading(i);
  else if(i>=0&&mode==='simulasi')lab(i);
  else catalog(mode==='beranda'?'materi':mode,mode==='beranda');
- if(i>=0){saved.last=i;saved.visited=true;$('#choose').onchange=e=>location.hash=url(+e.target.value,mode)}
+ if(i>=0){saved.last=i;saved.visited=true}
  current=saved.last;save();document.title=(lessons[i]?.title||mode[0].toUpperCase()+mode.slice(1))+' · Physics Lab'
 }
+// The quiz replaces the chapter selector on every question and result.
+main.addEventListener('change',e=>{
+ if(e.target.id==='choose') location.hash=url(+e.target.value,location.hash.slice(1).split('/')[0])
+});
 document.addEventListener('click',e=>{if(e.target.closest('[data-tools]'))openTools(current)});
 window.addEventListener('hashchange',route);route();
 

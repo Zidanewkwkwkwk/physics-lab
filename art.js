@@ -141,10 +141,13 @@ function drawLab(kit,i,p,state,camera,t){
   dot(P(0),3,white)
  }
  if(i===2||i===4){
-  const end=s.values[3],start=i===2?Math.min(0,end):0;
+  // Fit the complete path once per parameter set, never the current position.
+  const end=models[i].run(p,s.duration).x,start=Math.min(0,end);
   const peak=i===2&&p[1]<0&&-p[0]/p[1]<6?-(p[0]**2)/(2*p[1]):0;
-  const scale=238/Math.max(10,end-start,peak-start);
-  const x=-119+(s.x-start)*scale;
+  const extent=Math.max(end,peak)-start;
+  const travel=i===4?176:238;
+  const scale=travel/Math.max(1,extent);
+  const x=(s.x-start-extent/2)*scale;
   const verts=(z)=>[[x-17,-22],[x+17,-22],[x+17,12],[x-17,12],[x-17,-22]].map(([a,b])=>P(a,b,z));
   const a=verts(15),b=verts(-15);
   path(b,gray,1,'#181a18');path([a[1],b[1],b[2],a[2],a[1]],lime,1,'#293126');
@@ -174,8 +177,14 @@ function drawLab(kit,i,p,state,camera,t){
  }
  if(i===6){
   const e=models[i].run(p,s.duration),r=113/Math.max(4,Math.abs(e.x),Math.abs(e.z),isFinite(s.hit)?Math.abs(p[1]*s.hit-4):0);
-  const a=8+Math.sqrt(p[0])*3,b=8+Math.sqrt(p[2])*3;
-  dot(P(s.x*r-a,floor+a),a*sc,lime);dot(P(s.z*r+b,floor+b),b*sc,white);
+  // The two model positions track the contact faces. Use equal radii on
+  // the same axis so even unequal masses touch exactly at impact.
+  const a=14,dx=Math.cos(az),dy=Math.sin(az)*Math.sin(tilt),unit=Math.hypot(dx,dy);
+  function center(x,side){
+   const [X,Y]=P(x*r,floor+a);
+   return [X+side*a*sc*dx/unit,Y+side*a*sc*dy/unit]
+  }
+  dot(center(s.x,-1),a*sc,lime);dot(center(s.z,1),a*sc,white);
   label(!isFinite(s.hit)?'Tidak bertumbukan':t<s.hit?'Sebelum tumbukan':'Sesudah tumbukan',[cx,26])
  }
  if(i===7){
@@ -188,6 +197,12 @@ function graph(kit,m,p,t,duration){
  const ys=series(160,k=>m.run(p,k*duration).values[j]);
  const min=Math.min(0,...ys),max=Math.max(0,...ys),Y=y=>h-24-(h-54)*(y-min)/(max-min||1);
  const pts=ys.map((y,i)=>[12+(w-24)*i/160,Y(y)]);
+ // Instantaneous impact has a velocity jump with no intermediate speeds.
+ const hit=m.run(p,0).hit;
+ if(Number.isFinite(hit)){
+  const x=12+(w-24)*hit/duration;
+  pts.splice(1,pts.length-2,[x,Y(ys[0])],[x,Y(ys[ys.length-1])]);
+ }
  path([[12,Y(0)],[w-12,Y(0)]],'#565959');
  path(pts,gray,1.2);
  const x=12+(w-24)*t/duration;

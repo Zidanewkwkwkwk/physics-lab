@@ -1,4 +1,14 @@
 const toRadians = a => Math.PI*a/180;
+const sinDeg = a => a%180===0?0:Math.sin(toRadians(a));
+const cosDeg = a => Math.abs(a%180)===90?0:Math.cos(toRadians(a));
+function displayNumber(x,digits=10){
+ const abs=Math.abs(x);
+ if(abs>0&&(abs<1e-5||abs>=1e12)){
+  const [coefficient,exponent]=x.toExponential(digits).split('e');
+  return Number(coefficient).toLocaleString('id-ID',{maximumFractionDigits:digits})+' × 10^'+Number(exponent)
+ }
+ return x.toLocaleString('id-ID',{maximumFractionDigits:digits})
+}
 const conversions={
  Panjang:{m:1,km:1000,cm:.01,mm:.001},Massa:{kg:1,g:.001,mg:.000001,ton:1000},
  Waktu:{s:1,menit:60,jam:3600,ms:.001},Kecepatan:{'m/s':1,'km/jam':1/3.6},
@@ -8,7 +18,7 @@ const formulas=[
  ['Bacaan alat (mm)',['Skala utama (mm)','Indeks garis','Resolusi (mm)'],[24,6,.1],(x,n,d)=>x+n*d],
  ['Resultan (N)',['Komponen x (N)','Komponen y (N)'],[8,6],Math.hypot],
  ['Kecepatan akhir (m/s)',['Kecepatan awal (m/s)','Percepatan (m/s²)','Waktu (s)'],[5,2,4],(v,a,t)=>v+a*t],
- ['Jangkauan (m)',['Kelajuan awal (m/s)','Sudut (°)','Gravitasi (m/s²)'],[20,45,9.8],(v,r,g)=>v*v*Math.sin(2*toRadians(r))/g],
+ ['Jangkauan (m)',['Kelajuan awal (m/s)','Sudut (°)','Gravitasi (m/s²)'],[20,45,9.8],(v,r,g)=>v*v*sinDeg(2*r)/g],
  ['Percepatan saat meluncur ke kanan (m/s²)',['Massa (kg)','Dorongan (N)','Gesek kinetis'],[5,35,.25],(m,f,k)=>f/m-k*9.8],
  ['Laju jatuh dari diam (m/s)',['Penurunan tinggi (m)','Gravitasi (m/s²)'],[15,9.8],(h,g)=>Math.sqrt(2*g*h)],
  ['Kecepatan akhir bola 1, lenting sempurna (m/s)',['Massa 1 (kg)','Kecepatan 1 (m/s)','Massa 2 (kg)','Kecepatan 2 (m/s)'],[4,6,2,0],(m,u,n,v)=>((m-n)*u+2*n*v)/(m+n)],
@@ -23,7 +33,7 @@ function calculate(expr){
   if(take('pi'))return Math.PI;
   const n=src.slice(i).match(/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/);
   if(n){i+=n[0].length;return +n[0]}
-  const functions={sin:x=>Math.sin(toRadians(x)),cos:x=>Math.cos(toRadians(x)),tan:x=>Math.abs(Math.cos(toRadians(x)))<1e-13?NaN:Math.tan(toRadians(x)),sqrt:Math.sqrt,log:Math.log10,ln:Math.log};
+  const functions={sin:sinDeg,cos:cosDeg,tan:x=>sinDeg(x)/cosDeg(x),sqrt:Math.sqrt,log:Math.log10,ln:Math.log};
   const name=Object.keys(functions).find(take);
   if(!take('('))throw Error();
   const x=sum();if(!take(')'))throw Error();
@@ -53,14 +63,20 @@ function openTools(i){
     const update=()=>{
      const v=inputs.map(a=>a.valueAsNumber),x=fn(...v);
      const valid=[v[1]>=0&&Number.isInteger(v[1])&&v[2]>0,true,v[2]>=0,v[0]>=0&&v[1]>=0&&v[1]<=90&&v[2]>0,v[0]>0&&v[2]>=0,v[0]>=0&&v[1]>0,v[0]>0&&v[2]>0&&v[1]>v[3],v[0]>0&&v[1]>0];
-     tool.querySelector('output').textContent=Number.isFinite(x)&&valid[i]?result+' = '+fmt(x,6):'Periksa nilai dan syarat fisikanya.'
+     const out=tool.querySelector('output');
+     if(!Number.isFinite(x)||!valid[i]){out.textContent='Periksa nilai dan syarat fisikanya.';return}
+     out.textContent=result+' = '+displayNumber(x,6);
+     if(i===4){
+      const a=models[4].run(v,0).values[0];
+      out.textContent+=' · Jika mulai dari diam seperti di simulasi, a = '+displayNumber(a,6)+' m/s².'
+     }
     };
     inputs.forEach(a=>a.oninput=update);update()
    };sel.onchange()
   }else if(k===1){
    tool.innerHTML='<label>Ekspresi · sudut dalam derajat<input id="expr" maxlength="200" placeholder="2 × sin(30) + 3^2"></label><div class="keys"></div><output></output>';
    const field=$('#expr'),out=tool.querySelector('output');
-   function run(){try{out.textContent='= '+fmt(calculate(field.value),10)}catch{out.textContent='Periksa ekspresi dan tanda kurung.'}}
+   function run(){try{out.textContent='= '+displayNumber(calculate(field.value))}catch{out.textContent='Periksa ekspresi dan tanda kurung.'}}
    for(const s of ['sin(','cos(','tan(','sqrt(','log(','ln(','π','^','7','8','9','÷','4','5','6','×','1','2','3','−','0',',',')','+','C','⌫','(','=']){
     const b=document.createElement('button');b.textContent=s;b.onclick=()=>{
      const a=field.selectionStart,z=field.selectionEnd;out.textContent='';
@@ -74,7 +90,7 @@ function openTools(i){
    const [cat,a,b]=tool.querySelectorAll('select'),val=tool.querySelector('input');
    function update(){
     const u=conversions[cat.value],x=val.valueAsNumber*u[a.value]/u[b.value];
-    tool.querySelector('output').textContent=isFinite(x)?fmt(x,10)+' '+b.value:'Masukkan nilai.'
+    tool.querySelector('output').textContent=isFinite(x)?displayNumber(x)+' '+b.value:'Masukkan nilai.'
    }
    cat.onchange=()=>{a.innerHTML=b.innerHTML=opts(Object.keys(conversions[cat.value]));b.selectedIndex=1;update()};
    val.oninput=a.onchange=b.onchange=update;cat.onchange()
@@ -82,5 +98,5 @@ function openTools(i){
  }
  tabs.forEach((b,k)=>b.onclick=()=>mount(k));mount(0);d.showModal()
 }
-if(typeof module!=='undefined')module.exports={calculate,formulas};
+if(typeof module!=='undefined')module.exports={calculate,formulas,displayNumber};
 
