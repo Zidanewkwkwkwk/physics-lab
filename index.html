@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Physics Lab</title>
+ <meta name="theme-color" content="#090a0a">
+ <meta name="description" content="Pelajari fisika lewat delapan bab interaktif, simulasi gerak, dan latihan dengan pembahasan.">
+ <link rel="icon" href="mark.svg">
+ <link rel="stylesheet" href="style.css">
+</head>
+<body>
+ <a href="#main" class="skip">Ke isi halaman</a>
+ <header><div class="wrap bar">
+  <a class="logo" href="#beranda"><img src="mark.svg" width="36" height="36" alt="">Physics Lab</a>
+  <nav aria-label="Navigasi utama">
+   <a href="#beranda">Beranda</a><a href="#materi">Materi</a><a href="#simulasi">Simulasi</a><a href="#latihan">Latihan</a>
+  </nav>
+  <div class="actions"><button data-tools aria-label="Alat hitung" title="Alat hitung"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 7H16M9 11H9.2M12 11H12.2M15 11H15.2M9 14.5H9.2M12 14.5H12.2M15 14.5H15.2M9 18H9.2M12 18H12.2M15 18H15.2"/></svg></button>
+  <a id="progress" href="#progres" title="Progres belajar"></a></div>
+ </div></header>
+ <main class="wrap" id="main" tabindex="-1"></main>
+ <footer class="wrap"><span>Physics Lab</span><a href="#progres">Progres belajar</a><button data-tools>Alat hitung</button></footer>
+ <dialog aria-labelledby="toolHeading"></dialog>
+ <script src="lessons.js"></script>
+ <script src="models.js"></script>
+ <script src="art.js"></script>
+ <script src="tools.js"></script>
+ <script src="app.js"></script>
+</body></html>
